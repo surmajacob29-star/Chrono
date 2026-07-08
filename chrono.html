@@ -74,8 +74,10 @@ text{font-family:var(--sans); user-select:none; pointer-events:none}
 /* LOD layers */
 #weekLayer,#weekNums{opacity:0; transition:opacity .4s; pointer-events:none}
 #dayLayer{opacity:0; transition:opacity .4s; pointer-events:none}
-#dayNums,#dayDots{opacity:0; transition:opacity .4s; pointer-events:none}
+#dayNums,#dayDots,#todoLayer{opacity:0; transition:opacity .4s; pointer-events:none}
 #monthLabels{transition:opacity .4s}
+#app[data-lod="2"] #todoLayer{opacity:1; pointer-events:auto}
+.todoMark{cursor:pointer}
 #app[data-lod="1"] #weekLayer, #app[data-lod="2"] #weekLayer{opacity:1; pointer-events:auto}
 #app[data-lod="1"] #weekNums, #app[data-lod="2"] #weekNums{opacity:1}
 #app[data-lod="1"] #dayLayer{opacity:.4}
@@ -96,7 +98,6 @@ text{font-family:var(--sans); user-select:none; pointer-events:none}
 /* ---------- Minimap ---------- */
 #mini{position:absolute; right:18px; bottom:18px; width:132px; height:132px; background:var(--card); border:1px solid var(--line2); border-radius:50%; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:opacity .3s, right .3s; z-index:15; cursor:pointer}
 #app[data-mode="circle"][data-lod="1"] #mini, #app[data-mode="circle"][data-lod="2"] #mini{opacity:1; pointer-events:auto}
-#app.panelOpen #mini{right:348px}
 #mini svg{width:100%; height:100%; display:block}
 
 /* ---------- Linear (week/day) view ---------- */
@@ -119,8 +120,14 @@ text{font-family:var(--sans); user-select:none; pointer-events:none}
 .hourlbl{font-size:10.5px; color:var(--muted); text-align:right; padding-right:8px; transform:translateY(-6px)}
 .lincol{border-left:1px solid var(--line); position:relative}
 .hline{position:absolute; left:0; right:0; height:1px; background:var(--line)}
-.evblock{position:absolute; border-radius:6px; color:#fff; font-size:11.5px; padding:3px 6px; overflow:hidden; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,.3); line-height:1.25}
+.evblock{position:absolute; border-radius:6px; color:#fff; font-size:11.5px; padding:3px 6px; overflow:hidden; cursor:grab; box-shadow:0 1px 2px rgba(0,0,0,.3); line-height:1.25; touch-action:none; user-select:none}
 .evblock b{display:block; font-weight:600}
+.evblock .rz{position:absolute; left:0; right:0; bottom:0; height:7px; cursor:ns-resize}
+.evblock.dragging{opacity:.75; cursor:grabbing; z-index:6; box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.evghost{position:absolute; left:2%; width:96%; border:1.5px dashed var(--accent); background:var(--accent-soft); border-radius:6px; pointer-events:none; z-index:5; font-size:11px; color:var(--accent); padding:2px 6px; font-weight:600}
+.lincol{cursor:crosshair}
+.adTodo{margin:3px 4px; padding:3px 8px; border-radius:6px; font-size:12px; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:var(--soft); border:1px dashed var(--line2); color:var(--ink)}
+.adTodo.done{text-decoration:line-through; color:var(--muted)}
 #nowline{position:absolute; left:0; right:0; height:2px; background:var(--accent); z-index:3; pointer-events:none}
 #nowline::before{content:""; position:absolute; left:-4px; top:-3px; width:8px; height:8px; border-radius:50%; background:var(--accent)}
 
@@ -128,13 +135,62 @@ text{font-family:var(--sans); user-select:none; pointer-events:none}
 #morph{position:fixed; inset:0; pointer-events:none; z-index:60}
 #morph line{stroke:var(--accent); stroke-width:1.6; opacity:.85}
 
-/* ---------- Side panel ---------- */
-#panel{position:absolute; top:0; right:0; bottom:0; width:330px; background:var(--card); border-left:1px solid var(--line); transform:translateX(100%); transition:transform .3s; display:flex; flex-direction:column; z-index:30; box-shadow:var(--shadow)}
-#panel.open{transform:none}
-#panelHead{padding:14px 16px 10px; border-bottom:1px solid var(--line)}
-#panelHead h2{font-family:var(--serif); font-size:17px; margin-bottom:8px}
+/* ---------- Left sidebar ---------- */
+#body{display:flex; flex:1; min-height:0}
+#sidebar{width:324px; flex-shrink:0; margin-left:-324px; transition:margin-left .28s; background:var(--card); border-right:1px solid var(--line); display:flex; flex-direction:column; z-index:30; overflow:hidden}
+#sidebar.open{margin-left:0}
+#sideTabs{display:flex; border-bottom:1px solid var(--line); padding:4px 6px 0; gap:2px; flex-shrink:0}
+.stab{flex:1; border:none; background:none; color:var(--muted); font-size:12.5px; font-weight:600; padding:9px 2px 10px; border-bottom:2px solid transparent; white-space:nowrap; transition:color .15s}
+.stab:hover{color:var(--ink)}
+.stab.active{color:var(--ink); border-bottom-color:var(--accent)}
+.spane{flex:1; display:none; flex-direction:column; min-height:0}
+.spane.active{display:flex}
+.spaneHead{padding:12px 12px 10px; border-bottom:1px solid var(--line); flex-shrink:0}
 #filterIn{width:100%; border:1px solid var(--line2); border-radius:8px; padding:7px 10px; font-size:13px; font-family:inherit; background:var(--bg); color:var(--ink)}
 #evList{flex:1; overflow-y:auto; padding:8px}
+/* to-do */
+#todoForm{display:flex; gap:6px}
+#todoIn{flex:1; border:1px solid var(--line2); border-radius:8px; padding:7px 10px; font-size:13px; font-family:inherit; background:var(--bg); color:var(--ink); min-width:0}
+#todoDue{border:1px solid var(--line2); border-radius:8px; padding:6px 6px; font-size:12px; font-family:inherit; background:var(--bg); color:var(--ink); width:118px; color-scheme:dark}
+[data-theme="light"] #todoDue{color-scheme:light}
+#todoList{flex:1; overflow-y:auto; padding:8px}
+.todoItem{display:flex; gap:9px; padding:8px 10px; border-radius:8px; align-items:flex-start}
+.todoItem:hover{background:var(--hover)}
+.todoItem input[type=checkbox]{margin-top:3px; accent-color:var(--accent); width:14px; height:14px; flex-shrink:0; cursor:pointer}
+.todoMeta{flex:1; min-width:0}
+.todoMeta b{display:block; font-size:13.5px; font-weight:500; word-wrap:break-word}
+.todoItem.done .todoMeta b{text-decoration:line-through; color:var(--muted)}
+.dueChip{display:inline-block; font-size:10.5px; border-radius:4px; padding:1px 6px; background:var(--soft); color:var(--muted); border:1px solid var(--line); margin-top:3px; cursor:pointer}
+.dueChip.overdue{color:#D96A5F; border-color:rgba(217,106,95,.45)}
+.todoDel{border:none; background:none; color:var(--muted); width:24px; height:24px; border-radius:6px; font-size:13px; opacity:0; transition:opacity .15s; flex-shrink:0}
+.todoItem:hover .todoDel{opacity:1}
+.todoDel:hover{background:var(--hover); color:var(--ink)}
+/* goals stub */
+#pane-goals{padding:22px 20px; overflow-y:auto; display:none}
+#pane-goals.active{display:block}
+#pane-goals h3{font-family:var(--serif); font-size:17px; margin-bottom:10px}
+#pane-goals p{font-size:13px; color:var(--muted); line-height:1.6; margin-bottom:10px}
+/* settings */
+#pane-settings{overflow-y:auto; padding:2px 0 14px; display:none}
+#pane-settings.active{display:block}
+.setSec{padding:14px 16px 12px; border-bottom:1px solid var(--line)}
+.setSec h3{font-size:11px; text-transform:uppercase; letter-spacing:.9px; color:var(--muted); margin-bottom:10px; font-weight:700}
+.setNote{font-size:11.5px; color:var(--muted); line-height:1.55; margin-top:9px}
+.setBtnRow{display:flex; gap:8px; flex-wrap:wrap}
+.themeSeg{display:inline-flex; border:1px solid var(--line2); border-radius:8px; overflow:hidden}
+.themeSeg button{border:none; background:none; color:var(--muted); font-size:12.5px; padding:6px 14px; font-weight:600}
+.themeSeg button.sel{background:var(--accent-deep); color:#fff}
+.srcRow{display:flex; align-items:center; gap:9px; padding:7px 0}
+.srcDot{width:15px; height:15px; border-radius:50%; cursor:pointer; border:1px solid var(--line2); flex-shrink:0}
+.srcDot.multi{background:conic-gradient(#4F7FC2,#3F9995,#5FA06B,#C9944A,#C96A3C,#C25B54,#8B70C2,#4F7FC2)}
+.srcName{flex:1; font-size:13px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.srcCount{font-size:11px; color:var(--muted)}
+.srcRow .sbtn{border:none; background:none; color:var(--muted); width:26px; height:26px; border-radius:6px; font-size:13px}
+.srcRow .sbtn:hover{background:var(--hover); color:var(--ink)}
+.srcRow.hiddenSrc .srcName{opacity:.4; text-decoration:line-through}
+.srcSwatches{display:flex; gap:6px; padding:2px 0 8px 24px; flex-wrap:wrap}
+.srcSwatches .sw{width:20px; height:20px; border-radius:6px}
+.srcSwatches .sw.none{background:var(--soft); color:var(--muted); font-size:10px; display:flex; align-items:center; justify-content:center; line-height:1}
 .evItem{display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:10px; cursor:pointer}
 .evItem:hover{background:var(--hover)}
 .evChip{width:12px; height:12px; border-radius:4px; flex-shrink:0}
@@ -146,8 +202,8 @@ text{font-family:var(--sans); user-select:none; pointer-events:none}
 .evItem:hover .evActs{opacity:1}
 .evActs button{border:none; background:none; font-size:13px; color:var(--muted); width:26px; height:26px; border-radius:6px}
 .evActs button:hover{background:var(--hover); color:var(--ink)}
-#panelFoot{border-top:1px solid var(--line); padding:10px 16px; display:flex; gap:8px}
-#panelFoot .tbtn{flex:1; justify-content:center}
+.spaneFoot{border-top:1px solid var(--line); padding:10px 16px; display:flex; gap:8px; flex-shrink:0}
+.spaneFoot .tbtn{flex:1; justify-content:center}
 
 /* ---------- Modal ---------- */
 #modalBack{position:fixed; inset:0; background:rgba(6,10,15,.55); display:none; align-items:center; justify-content:center; z-index:80}
@@ -200,6 +256,7 @@ kbd{background:var(--soft); border:1px solid var(--line2); border-radius:5px; pa
 <body>
 <div id="app" data-lod="0" data-mode="circle">
   <div id="toolbar">
+    <button class="tbtn icon" id="menuBtn" title="Open / close sidebar (S)">☰</button>
     <div id="wordmark">Chr<span>o</span>no</div>
     <button class="tbtn icon" id="backBtn" title="Back (previous view)">←</button>
     <div id="crumbs">
@@ -213,8 +270,78 @@ kbd{background:var(--soft); border:1px solid var(--line2); border-radius:5px; pa
     <div id="spacer"></div>
     <button class="tbtn icon" id="themeBtn" title="Toggle light / dark">☀</button>
     <button class="tbtn" id="todayBtn" title="Fly to today (T)">◉ Today</button>
-    <button class="tbtn icon" id="panelBtn" title="Event list">☰</button>
     <button class="tbtn" id="newBtn" title="New event (N)">＋ New</button>
+  </div>
+
+  <div id="body">
+  <div id="sidebar">
+    <div id="sideTabs">
+      <button class="stab active" data-tab="cal">Calendar</button>
+      <button class="stab" data-tab="todo">To-do</button>
+      <button class="stab" data-tab="goals">Goals</button>
+      <button class="stab" data-tab="settings">⚙ Settings</button>
+    </div>
+    <div class="spane active" id="pane-cal">
+      <div class="spaneHead">
+        <input id="filterIn" type="text" placeholder="Search — matches light up the wheel…">
+      </div>
+      <div id="evList"></div>
+      <div class="spaneFoot">
+        <button class="tbtn" id="sideNewBtn">＋ New event</button>
+      </div>
+    </div>
+    <div class="spane" id="pane-todo">
+      <div class="spaneHead">
+        <form id="todoForm">
+          <input id="todoIn" type="text" placeholder="Add a to-do…">
+          <input id="todoDue" type="date" title="Due date (optional)">
+        </form>
+      </div>
+      <div id="todoList"></div>
+      <div class="spaneFoot">
+        <button class="tbtn" id="clearDoneBtn">Clear completed</button>
+      </div>
+    </div>
+    <div class="spane" id="pane-goals">
+      <h3>Goals</h3>
+      <p>The Goals tab arrives in <b>V4</b>. It will build on the goal arcs already on the wheel:</p>
+      <p>· Milestones and sub-steps along a goal's arc<br>
+         · Progress you log yourself, not just time elapsed<br>
+         · Streaks tied to recurring events and to-dos<br>
+         · A review view for finished goals</p>
+      <p>For now, create items with type <i>Goal</i> and they render on the wheel as a progress arc that fills as their window elapses.</p>
+    </div>
+    <div class="spane" id="pane-settings">
+      <div class="setSec">
+        <h3>Appearance</h3>
+        <div class="themeSeg"><button id="thDark">Dark</button><button id="thLight">Light</button></div>
+        <label class="checkrow" style="margin-top:12px"><input type="checkbox" id="setPinned"> Keep sidebar open at launch</label>
+      </div>
+      <div class="setSec">
+        <h3>Calendars</h3>
+        <div id="srcList"></div>
+        <div class="setBtnRow" style="margin-top:8px">
+          <button class="tbtn" id="importIcsBtn">⤒ Import calendar (.ics)</button>
+        </div>
+        <div class="setNote">Export from Google Calendar or Apple Calendar as an .ics file and import it here as its own calendar — with its own color and visibility toggle. Live account sync needs the desktop-app build (planned); individual events can be sent the other way from their edit dialog.</div>
+      </div>
+      <div class="setSec">
+        <h3>Data</h3>
+        <div class="setBtnRow">
+          <button class="tbtn" id="exportBtn">⤓ Backup (.json)</button>
+          <button class="tbtn" id="exportIcsBtn">⤓ Export (.ics)</button>
+          <button class="tbtn" id="importBtn">⤒ Restore</button>
+        </div>
+        <div class="setBtnRow" style="margin-top:8px">
+          <button class="tbtn" id="wipeBtn" style="color:#D96A5F; border-color:rgba(217,106,95,.35)">Erase all data…</button>
+        </div>
+        <input type="file" id="importFile" accept=".json,.ics" style="display:none">
+        <div class="setNote">Everything is stored locally in this browser. The .json backup includes events, to-dos, and calendars; the .ics export opens in Google/Apple/Outlook.</div>
+      </div>
+      <div class="setSec" style="border-bottom:none">
+        <div class="setNote">Chrono V3 · a circular year for people who feel time differently.</div>
+      </div>
+    </div>
   </div>
 
   <div id="main">
@@ -231,6 +358,7 @@ kbd{background:var(--soft); border:1px solid var(--line2); border-radius:5px; pa
           <g id="ghost"></g>
           <g id="eventLayer"></g>
           <g id="dayDots"></g>
+          <g id="todoLayer"></g>
           <g id="weekNums"></g>
           <g id="dayNums"></g>
           <g id="monthLabels"></g>
@@ -253,25 +381,13 @@ kbd{background:var(--soft); border:1px solid var(--line2); border-radius:5px; pa
       <div id="linGridWrap"></div>
     </div>
 
-    <div id="panel">
-      <div id="panelHead">
-        <h2>Events &amp; goals</h2>
-        <input id="filterIn" type="text" placeholder="Search — matches light up the wheel…">
-      </div>
-      <div id="evList"></div>
-      <div id="panelFoot">
-        <button class="tbtn" id="exportBtn">⤓ Export</button>
-        <button class="tbtn" id="importBtn">⤒ Import</button>
-        <input type="file" id="importFile" accept=".json,.ics" style="display:none">
-      </div>
-    </div>
-
     <div id="mini" title="Back to full year"><svg viewBox="-66 -66 132 132"><g id="miniStatic"></g><path id="miniView" fill="none"/><g id="miniHand"></g></svg></div>
 
     <div id="hint">
       <button class="x" id="hintX">✕</button>
-      <b>Welcome to Chrono.</b> Scroll to zoom, drag to pan. Click a month to dive in; click a week or day for the vertical view. Drag across days to create an event. <b>?</b> shows all shortcuts.
+      <b>Welcome to Chrono.</b> Scroll to zoom, drag to pan. Click a month to dive in; click a week or day for the vertical view — and drag on its grid to create timed events. <b>☰</b> opens the sidebar. <b>?</b> shows all shortcuts.
     </div>
+  </div>
   </div>
 </div>
 
@@ -289,10 +405,13 @@ kbd{background:var(--soft); border:1px solid var(--line2); border-radius:5px; pa
       <tr><td><kbd>Esc</kbd></td><td>Close / zoom out one level</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next period</td></tr>
       <tr><td><kbd>D</kbd></td><td>Toggle dark / light theme</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Open / close sidebar</td></tr>
       <tr><td><kbd>?</kbd></td><td>This card</td></tr>
       <tr><td>Scroll</td><td>Zoom toward cursor</td></tr>
       <tr><td>Drag days</td><td>Create an event across a range</td></tr>
-      <tr><td>Right-click arc</td><td>Edit · pin · delete</td></tr>
+      <tr><td>Drag grid</td><td>Create a timed event (week/day view)</td></tr>
+      <tr><td>Drag block</td><td>Move it · drag its bottom edge to resize</td></tr>
+      <tr><td>Right-click arc</td><td>Edit · duplicate · send to Google/Apple</td></tr>
     </table>
   </div>
 </div>
@@ -324,7 +443,11 @@ kbd{background:var(--soft); border:1px solid var(--line2); border-radius:5px; pa
       <div class="frow"><label>From</label><input type="time" id="fT0" value="09:00"></div>
       <div class="frow"><label>To</label><input type="time" id="fT1" value="10:00"></div>
     </div>
+    <div class="frow"><label>Location</label><input type="text" id="fLoc" placeholder="optional"></div>
     <div class="frow"><label>Notes</label><textarea id="fNotes"></textarea></div>
+    <div class="frow" id="shareRow" style="display:none"><label>Send a copy to</label>
+      <div class="setBtnRow"><button type="button" class="tbtn" id="gcalBtn">Google Calendar ↗</button><button type="button" class="tbtn" id="icsOneBtn">Apple / Outlook (.ics) ⤓</button></div>
+    </div>
     <div id="modalBtns">
       <button class="tbtn" id="delBtn" style="display:none">Delete</button>
       <span class="mspacer"></span>
@@ -372,10 +495,11 @@ function toMin(t){const p=(t||'09:00').split(':');return (+p[0])*60+(+p[1])}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
 /* ============ state & persistence ============ */
-const state={year:today().getFullYear(),events:[],mode:'circle',linear:null,editing:null,lastDeleted:null};
-const settings={theme:'dark'};
+const state={year:today().getFullYear(),events:[],todos:[],sources:[],mode:'circle',linear:null,editing:null,lastDeleted:null};
+const settings={theme:'dark',sidebarPinned:false};
 let laneOf={},laneCount=1,overflow=[],evNodes={};
 const hist=[];
+const LOCAL_SRC={id:'local',name:'My events',color:'',visible:true,builtin:true};
 
 const SAMPLE=[
  {title:'Clinical Rotations',start:'2026-01-05',end:'2026-04-24',color:PALETTE[0],cat:'event',allDay:true},
@@ -390,12 +514,32 @@ const SAMPLE=[
 ];
 let uid=1; const newId=()=> 'e'+(uid++)+'_'+Date.now().toString(36);
 
-function save(){try{localStorage.setItem('chrono.events.v1',JSON.stringify(state.events))}catch(e){}}
-function load(){try{const raw=localStorage.getItem('chrono.events.v1');if(raw){const arr=JSON.parse(raw);if(Array.isArray(arr)){state.events=arr;return true}}}catch(e){}return false}
+function save(){try{
+  localStorage.setItem('chrono.events.v1',JSON.stringify(state.events));
+  localStorage.setItem('chrono.todos.v1',JSON.stringify(state.todos));
+  localStorage.setItem('chrono.sources.v1',JSON.stringify(state.sources));
+}catch(e){}}
+function load(){
+  let had=false;
+  try{const raw=localStorage.getItem('chrono.events.v1');if(raw){const arr=JSON.parse(raw);if(Array.isArray(arr)){state.events=arr;had=true}}}catch(e){}
+  try{const rt=localStorage.getItem('chrono.todos.v1');if(rt){const a=JSON.parse(rt);if(Array.isArray(a))state.todos=a}}catch(e){}
+  try{const rs=localStorage.getItem('chrono.sources.v1');if(rs){const a=JSON.parse(rs);if(Array.isArray(a))state.sources=a}}catch(e){}
+  normalizeData();
+  return had;
+}
+function normalizeData(){
+  if(!state.sources.some(s=>s.id==='local'))state.sources.unshift(Object.assign({},LOCAL_SRC));
+  for(const e of state.events)if(!e.src||!state.sources.some(s=>s.id===e.src))e.src='local';
+}
+function srcOf(e){return state.sources.find(s=>s.id===(e.src||'local'))||state.sources[0]}
+function srcVisible(e){const s=srcOf(e);return !s||s.visible!==false}
+function colorOf(e){const s=srcOf(e);return (s&&s.color)?s.color:e.color}
 function saveSettings(){try{localStorage.setItem('chrono.settings.v1',JSON.stringify(settings))}catch(e){}}
 function loadSettings(){try{const raw=localStorage.getItem('chrono.settings.v1');if(raw)Object.assign(settings,JSON.parse(raw))}catch(e){}}
 function applyTheme(){document.body.dataset.theme=settings.theme;$('themeBtn').textContent=settings.theme==='dark'?'☀':'🌙';
-  $('themeBtn').title=settings.theme==='dark'?'Switch to light theme':'Switch to dark theme'}
+  $('themeBtn').title=settings.theme==='dark'?'Switch to light theme':'Switch to dark theme';
+  const td=$('thDark'),tl=$('thLight');
+  if(td){td.classList.toggle('sel',settings.theme==='dark');tl.classList.toggle('sel',settings.theme!=='dark')}}
 
 /* ============ geometry ============ */
 const R_OUT=1000, R_DAY=915, R_WEEK=838, R_MON=705, R_EV1=672, R_EV0=252, R_HUB=208;
@@ -672,14 +816,15 @@ function occInRange(e,r0,r1){
 function occurrencesInYear(){
   const j1=new Date(state.year,0,1,12),d31=new Date(state.year,11,31,12);
   let all=[];
-  for(const e of state.events)all=all.concat(occInRange(e,j1,d31));
+  for(const e of state.events){if(!srcVisible(e))continue;all=all.concat(occInRange(e,j1,d31))}
   return all;
 }
 function eventsOnDay(d){
   const out=[];
-  for(const e of state.events){const occ=occInRange(e,d,d);if(occ.length)out.push(e)}
+  for(const e of state.events){if(!srcVisible(e))continue;const occ=occInRange(e,d,d);if(occ.length)out.push(e)}
   return out;
 }
+function todosOnDay(d){return state.todos.filter(t=>t.due&&daysBetween(pd(t.due),d)===0)}
 function pack(occ){
   laneOf={};overflow=[];
   const sorted=occ.slice().sort((a,b)=>{
@@ -711,7 +856,7 @@ function renderEvents(){
   const tdy=today(), tNow=(tdy.getFullYear()===state.year)?tEndOfDate(tdy):(tdy.getFullYear()<state.year?0:1);
   for(const o of occ){
     if(laneOf[o.key]===undefined)continue;
-    const e=o.e, i=laneOf[o.key];
+    const e=o.e, i=laneOf[o.key], col=colorOf(e);
     const rO=bandTop-i*laneH, rI=rO-laneH+gap, rMid=(rO+rI)/2;
     const s=o.s<j1?j1:o.s, en=o.en>d31?d31:o.en;
     const clipped=o.s<j1||o.en>d31;
@@ -720,25 +865,25 @@ function renderEvents(){
     const nodes=[];
     if(single){
       const p=pt(rMid,ang((t0+t1)/2));
-      nodes.push(svgEl('circle',{cx:f2(p.x),cy:f2(p.y),r:f2(clamp(laneH*0.42,9,22)),fill:e.color,'class':'evArc',stroke:'var(--disc)','stroke-width':1.2,'vector-effect':'non-scaling-stroke'},$('eventLayer')));
+      nodes.push(svgEl('circle',{cx:f2(p.x),cy:f2(p.y),r:f2(clamp(laneH*0.26,5,12)),fill:col,'class':'evArc',stroke:'var(--disc)','stroke-width':1.2,'vector-effect':'non-scaling-stroke'},$('eventLayer')));
     }else if(e.cat==='goal'){
       // goal: faint track + solid progress up to today
-      const track=svgEl('path',{d:sectorPath(rI,rO,ang(t0),ang(t1)),fill:e.color,'class':'evArc','fill-opacity':.30,stroke:e.color,'stroke-width':1,'vector-effect':'non-scaling-stroke'},$('eventLayer'));
+      const track=svgEl('path',{d:sectorPath(rI,rO,ang(t0),ang(t1)),fill:col,'class':'evArc','fill-opacity':.30,stroke:col,'stroke-width':1,'vector-effect':'non-scaling-stroke'},$('eventLayer'));
       nodes.push(track);
       const tp=clamp(tNow,t0,t1);
       if(tp>t0+0.0005){
-        nodes.push(svgEl('path',{d:sectorPath(rI,rO,ang(t0),ang(tp)),fill:e.color,'class':'evArc','fill-opacity':.88,stroke:'var(--disc)','stroke-width':1,'vector-effect':'non-scaling-stroke'},$('eventLayer')));
+        nodes.push(svgEl('path',{d:sectorPath(rI,rO,ang(t0),ang(tp)),fill:col,'class':'evArc','fill-opacity':.88,stroke:'var(--disc)','stroke-width':1,'vector-effect':'non-scaling-stroke'},$('eventLayer')));
       }
     }else{
-      nodes.push(svgEl('path',{d:sectorPath(rI,rO,ang(t0),ang(t1)),fill:e.color,'class':'evArc',stroke:'var(--disc)','stroke-width':1.2,'vector-effect':'non-scaling-stroke','fill-opacity':.94},$('eventLayer')));
+      nodes.push(svgEl('path',{d:sectorPath(rI,rO,ang(t0),ang(t1)),fill:col,'class':'evArc',stroke:'var(--disc)','stroke-width':1.2,'vector-effect':'non-scaling-stroke','fill-opacity':.94},$('eventLayer')));
     }
     if(!single){
-      const spanDeg=(t1-t0)*360;
-      const fs=clamp(laneH*0.42,12,34);
+      // font size adapts to the arc: shrink until the title fits, skip only if unreadably small
       const lbl=e.title+(clipped?' …':'');
       const arcLen=(t1-t0)*TAU*rMid;
-      if(spanDeg>10&&arcLen>lbl.length*fs*0.62){
-        const lt=arcLabel($('defsEv'),$('eventLayer'),rMid,ang((t0+t1)/2),lbl,fs,'#fff',{'font-weight':600});
+      const fs=Math.min(laneH*0.5, 30, arcLen/(lbl.length*0.62+1.5));
+      if(fs>=7.5){
+        const lt=arcLabel($('defsEv'),$('eventLayer'),rMid,ang((t0+t1)/2),lbl,f2(fs),'#fff',{'font-weight':600});
         nodes.push(lt);
       }
     }
@@ -752,7 +897,7 @@ function renderEvents(){
     (evNodes[e.id]=evNodes[e.id]||[]).push(...nodes);
     if(single){
       const p2=pt(932,ang((t0+t1)/2));
-      const dot=svgEl('circle',{cx:f2(p2.x),cy:f2(p2.y),r:7,fill:e.color},$('dayDots'));
+      const dot=svgEl('circle',{cx:f2(p2.x),cy:f2(p2.y),r:4.5,fill:col},$('dayDots'));
       (evNodes[e.id]=evNodes[e.id]||[]).push(dot);
     }
   }
@@ -760,19 +905,115 @@ function renderEvents(){
     const rO=bandTop-(laneCount-1)*laneH, rI=rO-laneH+gap;
     const of=svgEl('path',{d:sectorPath(rI,rO,ang(0.001),ang(0.999)),fill:'var(--soft)','class':'evArc',stroke:'var(--line2)','stroke-width':1,'vector-effect':'non-scaling-stroke'},$('eventLayer'));
     arcLabel($('defsEv'),$('eventLayer'),(rO+rI)/2,ang(0.5),'+'+overflow.length+' more — open list',clamp(laneH*0.4,11,18),'var(--muted)',{'font-weight':600});
-    of.addEventListener('click',()=>togglePanel(true));
+    of.addEventListener('click',()=>openSidebar('cal'));
   }
+  renderTodoMarks();
   renderList();
+  renderTodos();
+  renderSources();
   if(state.mode!=='circle')buildLinear();
   save();
 }
+/* to-dos with due dates appear as diamonds on the day band */
+function renderTodoMarks(){
+  clearG('todoLayer');
+  for(const t of state.todos){
+    if(!t.due)continue;
+    const d=pd(t.due);
+    if(d.getFullYear()!==state.year)continue;
+    const a=ang((tOfDate(d)+tEndOfDate(d))/2);
+    const p=pt(890,a);
+    const m=svgEl('rect',{x:-6,y:-6,width:12,height:12,rx:2.5,'class':'todoMark',
+      transform:'translate('+f2(p.x)+' '+f2(p.y)+') rotate(45)',
+      fill:t.done?'var(--soft)':'var(--accent)',stroke:'var(--disc)','stroke-width':1,'vector-effect':'non-scaling-stroke',
+      'fill-opacity':t.done?.8:1},$('todoLayer'));
+    m.addEventListener('click',ev=>{ev.stopPropagation();openSidebar('todo')});
+    m.addEventListener('mousemove',ev=>showTip(ev,'<b>'+(t.done?'☑':'☐')+' '+esc(t.title)+'</b><div class="tdates">to-do · due '+fmtShort(d)+' — click to open list</div>'));
+    m.addEventListener('mouseleave',hideTip);
+  }
+}
 
-/* ============ side panel & search dimming ============ */
-function togglePanel(force){
-  const p=$('panel');
-  const open=force!==undefined?force:!p.classList.contains('open');
-  p.classList.toggle('open',open);
-  app.classList.toggle('panelOpen',open);
+/* ============ sidebar: tabs, to-dos, sources, search dimming ============ */
+function sidebarOpen(){return $('sidebar').classList.contains('open')}
+function toggleSidebar(force){
+  const open=force!==undefined?force:!sidebarOpen();
+  $('sidebar').classList.toggle('open',open);
+  // the wheel's aspect ratio changes as the sidebar slides — re-measure after the transition
+  clearTimeout(toggleSidebar._t);
+  toggleSidebar._t=setTimeout(()=>{measure();setCam({x:cam.x,y:cam.y,w:cam.w})},310);
+}
+function switchTab(tab){
+  for(const b of document.querySelectorAll('.stab'))b.classList.toggle('active',b.dataset.tab===tab);
+  for(const p of document.querySelectorAll('.spane'))p.classList.toggle('active',p.id==='pane-'+tab);
+}
+function openSidebar(tab){toggleSidebar(true);if(tab)switchTab(tab)}
+
+function todosChanged(){renderTodoMarks();renderTodos();if(state.mode!=='circle')buildLinear();save()}
+function renderTodos(){
+  const list=$('todoList');list.innerHTML='';
+  const tdy=today();
+  const todos=state.todos.slice().sort((a,b)=>{
+    if(a.done!==b.done)return a.done?1:-1;
+    if(a.due&&b.due)return pd(a.due)-pd(b.due);
+    if(a.due||b.due)return a.due?-1:1;
+    return 0;
+  });
+  if(!todos.length){dEl('div','',list,'Nothing here — add a to-do above. Give it a due date and it appears on the wheel as a ◆.').style.cssText='color:var(--muted);font-size:13px;padding:14px;line-height:1.5'}
+  for(const t of todos){
+    const it=dEl('div','todoItem'+(t.done?' done':''),list);
+    const cb=dEl('input','',it);cb.type='checkbox';cb.checked=!!t.done;
+    cb.addEventListener('change',()=>{t.done=cb.checked;todosChanged()});
+    const meta=dEl('div','todoMeta',it);
+    dEl('b','',meta,t.title);
+    if(t.due){
+      const d=pd(t.due);
+      const chip=dEl('span','dueChip'+(!t.done&&d<tdy?' overdue':''),meta,(!t.done&&d<tdy?'overdue · ':'due ')+fmtShort(d));
+      chip.title='Show on the wheel';
+      chip.addEventListener('click',()=>{
+        if(d.getFullYear()!==state.year)setYear(d.getFullYear());
+        if(state.mode!=='circle')exitLinear(false);
+        pushHist();zoomMonth(d.getMonth(),false);
+      });
+    }
+    const del=dEl('button','todoDel',it,'🗑');del.title='Delete to-do';
+    del.addEventListener('click',()=>{state.todos.splice(state.todos.indexOf(t),1);todosChanged()});
+  }
+}
+
+let srcSwOpen=null;
+function renderSources(){
+  const box=$('srcList');if(!box)return;box.innerHTML='';
+  for(const s of state.sources){
+    const row=dEl('div','srcRow'+(s.visible===false?' hiddenSrc':''),box);
+    const dot=dEl('button','srcDot'+((!s.color&&s.builtin)?' multi':''),row);
+    if(s.color)dot.style.background=s.color;
+    dot.title='Change color';
+    dot.addEventListener('click',()=>{srcSwOpen=srcSwOpen===s.id?null:s.id;renderSources()});
+    dEl('span','srcName',row,s.name);
+    const n=state.events.filter(e=>(e.src||'local')===s.id).length;
+    dEl('span','srcCount',row,String(n));
+    const eye=dEl('button','sbtn',row,s.visible===false?'🚫':'👁');
+    eye.title=s.visible===false?'Show this calendar':'Hide this calendar';
+    eye.addEventListener('click',()=>{s.visible=s.visible===false;renderEvents()});
+    if(!s.builtin){
+      const del=dEl('button','sbtn',row,'🗑');del.title='Remove calendar and its events';
+      del.addEventListener('click',()=>{
+        if(!confirm('Remove “'+s.name+'” and its '+n+' events?'))return;
+        state.events=state.events.filter(e=>(e.src||'local')!==s.id);
+        state.sources.splice(state.sources.indexOf(s),1);
+        renderEvents();
+      });
+    }
+    if(srcSwOpen===s.id){
+      const sws=dEl('div','srcSwatches',box);
+      const none=dEl('button','sw none',sws,'mixed');none.type='button';none.title='Use each event’s own color';
+      none.addEventListener('click',()=>{s.color='';srcSwOpen=null;renderEvents()});
+      for(const c of PALETTE){
+        const b=dEl('button','sw'+(c===s.color?' sel':''),sws);b.style.background=c;b.type='button';
+        b.addEventListener('click',()=>{s.color=c;srcSwOpen=null;renderEvents()});
+      }
+    }
+  }
 }
 function applyFilterDim(){
   const q=($('filterIn').value||'').trim().toLowerCase();
@@ -785,16 +1026,17 @@ function applyFilterDim(){
 function renderList(){
   const list=$('evList');list.innerHTML='';
   const q=($('filterIn').value||'').toLowerCase();
-  const evs=state.events.slice().sort((a,b)=>evStart(a)-evStart(b)).filter(e=>e.title.toLowerCase().includes(q));
+  const evs=state.events.slice().sort((a,b)=>evStart(a)-evStart(b)).filter(e=>srcVisible(e)&&e.title.toLowerCase().includes(q));
   if(!evs.length){dEl('div','',list,'No events match. Press N or the ＋ New button.').style.cssText='color:var(--muted);font-size:13px;padding:14px'}
   for(const e of evs){
     const it=dEl('div','evItem',list);
-    const ch=dEl('div','evChip',it);ch.style.background=e.color;
+    const ch=dEl('div','evChip',it);ch.style.background=colorOf(e);
     const meta=dEl('div','evMeta',it);
     const b=dEl('b','',meta,e.title);
     if(e.cat==='goal')dEl('span','evGoalTag',b,'GOAL');
     if(e.repeat&&e.repeat!=='none')dEl('span','evRepTag',b,'↻ '+REPTXT[e.repeat]);
-    dEl('span','',meta,fmtRange(evStart(e),evEnd(e)));
+    const s=srcOf(e);
+    dEl('span','',meta,fmtRange(evStart(e),evEnd(e))+(s&&!s.builtin?' · '+s.name:''));
     const acts=dEl('div','evActs',it);
     const eb=dEl('button','',acts,'✎');eb.title='Edit';
     const db=dEl('button','',acts,'🗑');db.title='Delete';
@@ -909,15 +1151,23 @@ function buildLinear(){
   for(const d of days){
     const cell=dEl('div','adcell',ad);
     for(const e of eventsOnDay(d).filter(e=>e.allDay!==false)){
-      const chip=dEl('div','adchip',cell,e.title);chip.style.background=e.color;
+      const chip=dEl('div','adchip',cell,e.title);chip.style.background=colorOf(e);
       chip.title=e.title;chip.addEventListener('click',()=>openModal(e));
+    }
+    for(const t of todosOnDay(d)){
+      const c=dEl('div','adTodo'+(t.done?' done':''),cell,(t.done?'☑ ':'☐ ')+t.title);
+      c.title='To-do — click to toggle done';
+      c.addEventListener('click',()=>{t.done=!t.done;todosChanged()});
     }
   }
   const grid=dEl('div','',wrap);grid.id='linCols';grid.style.gridTemplateColumns=cols;grid.style.height=(24*PXH)+'px';
   const lblcol=dEl('div','',grid);lblcol.style.position='relative';
   for(let h=1;h<24;h++){const l=dEl('div','hourlbl',lblcol,(h%12===0?12:h%12)+(h<12?' AM':' PM'));l.style.position='absolute';l.style.top=(h*PXH)+'px';l.style.right='0';l.style.left='0'}
+  const colEls=[];
   for(const d of days){
     const col=dEl('div','lincol',grid);
+    colEls.push(col);
+    attachColDrag(col,d);
     for(let h=1;h<24;h++){const hl=dEl('div','hline',col);hl.style.top=(h*PXH)+'px'}
     const timed=eventsOnDay(d).filter(e=>e.allDay===false&&daysBetween(evStart(e),evEnd(e))===0)
       .sort((a,b)=>toMin(a.t0)-toMin(b.t0));
@@ -931,9 +1181,10 @@ function buildLinear(){
       const top=toMin(e.t0)/60*PXH, hgt=Math.max(20,(toMin(e.t1)-toMin(e.t0))/60*PXH);
       const b=dEl('div','evblock',col);b.style.top=top+'px';b.style.height=(hgt-2)+'px';
       b.style.left=(colIdx[idx]*(100/nc))+'%';b.style.width=(100/nc-1.5)+'%';
-      b.style.background=e.color;
+      b.style.background=colorOf(e);
       b.innerHTML='<b>'+esc(e.title)+'</b>'+e.t0+' – '+e.t1;
-      b.addEventListener('click',()=>openModal(e));
+      dEl('div','rz',b);
+      attachBlockDrag(b,e,colEls,days);
     });
     if(daysBetween(tdy,d)===0){
       const nl=dEl('div','',col);nl.id='nowline';
@@ -941,6 +1192,77 @@ function buildLinear(){
     }
   }
   wrap.scrollTop=prevScroll>0?prevScroll:7*PXH;
+}
+
+/* --- Google-Calendar-style drag on the grid: create, move, resize --- */
+const SNAP=15;
+function minToT(m){m=clamp(Math.round(m),0,1439);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+function attachColDrag(col,day){
+  col.addEventListener('pointerdown',ev=>{
+    if(ev.button!==0)return;
+    if(ev.target.closest('.evblock'))return;
+    ev.preventDefault();
+    const r=col.getBoundingClientRect();
+    const m0=Math.round(clamp(ev.clientY-r.top,0,24*PXH)/PXH*60/SNAP)*SNAP;
+    let m1=m0, ghost=null, moved=false;
+    try{col.setPointerCapture(ev.pointerId)}catch(e){}
+    const mv=e2=>{
+      m1=Math.round(clamp(e2.clientY-r.top,0,24*PXH)/PXH*60/SNAP)*SNAP;
+      if(m1!==m0)moved=true;
+      if(!ghost)ghost=dEl('div','evghost',col);
+      const lo=Math.min(m0,m1),hi=Math.max(Math.max(m0,m1),lo+SNAP);
+      ghost.style.top=(lo/60*PXH)+'px';ghost.style.height=((hi-lo)/60*PXH-2)+'px';
+      ghost.textContent=minToT(lo)+' – '+minToT(hi);
+    };
+    const up=()=>{
+      col.removeEventListener('pointermove',mv);col.removeEventListener('pointerup',up);col.removeEventListener('pointercancel',up);
+      if(ghost)ghost.remove();
+      let lo=Math.min(m0,m1),hi=Math.max(m0,m1);
+      if(!moved||hi-lo<SNAP){lo=m0;hi=Math.min(m0+60,1440)} // plain click = one-hour slot
+      openModal(null,day,day,minToT(lo),minToT(hi-1)==='23:59'?'23:59':minToT(hi));
+    };
+    col.addEventListener('pointermove',mv);col.addEventListener('pointerup',up);col.addEventListener('pointercancel',up);
+  });
+}
+function attachBlockDrag(b,e,colEls,days){
+  b.addEventListener('pointerdown',ev=>{
+    if(ev.button!==0)return;
+    ev.stopPropagation();ev.preventDefault();
+    const isResize=ev.target.classList.contains('rz');
+    const startY=ev.clientY;
+    const origT0=toMin(e.t0),origT1=toMin(e.t1);
+    const canShiftDay=!(e.repeat&&e.repeat!=='none');
+    let moved=false, nt0=origT0, nt1=origT1, dayIdx=colEls.findIndex(c=>c.contains(b));
+    const origIdx=dayIdx;
+    try{b.setPointerCapture(ev.pointerId)}catch(err){}
+    const mv=e2=>{
+      const dm=Math.round((e2.clientY-startY)/PXH*60/SNAP)*SNAP;
+      if(isResize){
+        nt1=clamp(origT1+dm,origT0+SNAP,1440);
+        if(nt1!==origT1)moved=true;
+        b.style.height=((nt1-origT0)/60*PXH-2)+'px';
+      }else{
+        const dur=origT1-origT0;
+        nt0=clamp(origT0+dm,0,1440-dur);nt1=nt0+dur;
+        if(nt0!==origT0)moved=true;
+        b.style.top=(nt0/60*PXH)+'px';
+        if(canShiftDay&&colEls.length>1){
+          for(let i=0;i<colEls.length;i++){const cr=colEls[i].getBoundingClientRect();
+            if(e2.clientX>=cr.left&&e2.clientX<cr.right&&i!==dayIdx){dayIdx=i;colEls[i].appendChild(b);moved=true;break}}
+        }
+      }
+      if(moved)b.classList.add('dragging');
+    };
+    const up=()=>{
+      b.removeEventListener('pointermove',mv);b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',up);
+      b.classList.remove('dragging');
+      if(!moved){openModal(e);return}
+      e.t0=minToT(nt0);e.t1=nt1>=1440?'23:59':minToT(nt1);
+      if(dayIdx!==origIdx&&dayIdx>=0){const nd=fd(days[dayIdx]);e.start=nd;e.end=nd}
+      renderEvents();
+    };
+    b.addEventListener('pointermove',mv);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
+  });
 }
 
 /* ============ modal ============ */
@@ -952,7 +1274,7 @@ function buildSwatches(){
     b.addEventListener('click',()=>{modalColor=c;buildSwatches()});
   }
 }
-function openModal(e,presetStart,presetEnd){
+function openModal(e,presetStart,presetEnd,presetT0,presetT1){
   state.editing=e||null;
   $('modalTitle').textContent=e?'Edit event':'New event';
   $('fTitle').value=e?e.title:'';
@@ -966,10 +1288,12 @@ function openModal(e,presetStart,presetEnd){
   $('fRepeat').value=e?(e.repeat||'none'):'none';
   $('fUntil').value=e&&e.until?e.until:'';
   $('untilRow').style.display=$('fRepeat').value==='none'?'none':'block';
-  $('fAllDay').checked=e?e.allDay!==false:true;
-  $('fT0').value=(e&&e.t0)||'09:00';$('fT1').value=(e&&e.t1)||'10:00';
+  $('fAllDay').checked=e?e.allDay!==false:!presetT0;
+  $('fT0').value=(e&&e.t0)||presetT0||'09:00';$('fT1').value=(e&&e.t1)||presetT1||'10:00';
   $('timeRow').style.display=$('fAllDay').checked?'none':'flex';
+  $('fLoc').value=(e&&e.location)||'';
   $('fNotes').value=(e&&e.notes)||'';
+  $('shareRow').style.display=e?'block':'none';
   $('delBtn').style.display=e?'inline-flex':'none';
   $('delBtn').textContent=(e&&e.repeat&&e.repeat!=='none')?'Delete series':'Delete';
   $('modalBack').classList.add('open');
@@ -983,13 +1307,13 @@ function saveModal(){
   if(!s){$('fStart').focus();return}
   if(pd(en)<pd(s)){const t=s;s=en;en=t}
   const data={title:title,cat:$('fCat').value,color:modalColor,start:s,end:en,
-    allDay:$('fAllDay').checked,notes:$('fNotes').value.trim(),
+    allDay:$('fAllDay').checked,notes:$('fNotes').value.trim(),location:$('fLoc').value.trim(),
     repeat:$('fRepeat').value,until:$('fUntil').value||''};
   if(data.repeat==='none'){data.repeat='';data.until=''}
   if(!data.allDay){data.t0=$('fT0').value||'09:00';data.t1=$('fT1').value||'10:00';
     if(toMin(data.t1)<=toMin(data.t0))data.t1=String(Math.floor((toMin(data.t0)+60)/60)%24).padStart(2,'0')+':'+String(toMin(data.t0)%60).padStart(2,'0')}
   if(state.editing)Object.assign(state.editing,data);
-  else{data.id=newId();state.events.push(data)}
+  else{data.id=newId();data.src='local';state.events.push(data)}
   closeModal();renderEvents();
 }
 function deleteEvent(e){
@@ -1012,7 +1336,10 @@ function openMenu(ev,e){
   cmenu.innerHTML='';
   const mk=(txt,fn,cls)=>{const b=dEl('button',cls||'',cmenu,txt);b.addEventListener('click',()=>{hideMenu();fn()})};
   mk('✎  Edit',()=>openModal(e));
+  mk('⧉  Duplicate',()=>{const c=Object.assign({},e,{id:newId(),title:e.title+' (copy)'});state.events.push(c);renderEvents()});
   mk(e.pinned?'⌖  Unpin from outer ring':'⌖  Pin to outer ring',()=>{e.pinned=!e.pinned;renderEvents()});
+  mk('↗  Open in Google Calendar',()=>window.open(gcalUrl(e),'_blank'));
+  mk('⤓  Apple / Outlook (.ics)',()=>downloadFile(icsText([e]),(e.title||'event').replace(/[^\w\- ]+/g,'').trim()+'.ics','text/calendar'));
   mk((e.repeat&&e.repeat!=='none')?'🗑  Delete series':'🗑  Delete',()=>deleteEvent(e),'danger');
   cmenu.style.display='block';
   cmenu.style.left=Math.min(ev.clientX,window.innerWidth-190)+'px';
@@ -1117,10 +1444,50 @@ let panMoved=false, dragSel=null;
   },{passive:false});
 })();
 
+/* ============ ICS generation & share links ============ */
+function ymdC(d){return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')}
+function hmC(t){return (t||'09:00').replace(':','')+'00'}
+function gcalUrl(e){
+  const s=pd(e.start),en=pd(e.end||e.start);
+  let dates;
+  if(e.allDay!==false)dates=ymdC(s)+'/'+ymdC(addDays(en,1)); // all-day: end date exclusive
+  else dates=ymdC(s)+'T'+hmC(e.t0)+'/'+ymdC(en)+'T'+hmC(e.t1);
+  let u='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.title)+'&dates='+dates;
+  if(e.notes)u+='&details='+encodeURIComponent(e.notes);
+  if(e.location)u+='&location='+encodeURIComponent(e.location);
+  return u;
+}
+function icsEsc(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
+function icsText(events){
+  const n=new Date();
+  const stamp=n.getUTCFullYear()+String(n.getUTCMonth()+1).padStart(2,'0')+String(n.getUTCDate()).padStart(2,'0')+
+    'T'+String(n.getUTCHours()).padStart(2,'0')+String(n.getUTCMinutes()).padStart(2,'0')+'00Z';
+  const RR={weekly:'FREQ=WEEKLY',biweekly:'FREQ=WEEKLY;INTERVAL=2',monthly:'FREQ=MONTHLY',yearly:'FREQ=YEARLY'};
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Chrono//Chrono V3//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:Chrono'];
+  for(const e of events){
+    const s=pd(e.start),en=pd(e.end||e.start);
+    L.push('BEGIN:VEVENT','UID:'+(e.id||newId())+'@chrono.app','DTSTAMP:'+stamp);
+    if(e.allDay!==false){L.push('DTSTART;VALUE=DATE:'+ymdC(s));L.push('DTEND;VALUE=DATE:'+ymdC(addDays(en,1)))}
+    else{L.push('DTSTART:'+ymdC(s)+'T'+hmC(e.t0));L.push('DTEND:'+ymdC(en)+'T'+hmC(e.t1))}
+    L.push('SUMMARY:'+icsEsc(e.title));
+    if(e.location)L.push('LOCATION:'+icsEsc(e.location));
+    if(e.notes)L.push('DESCRIPTION:'+icsEsc(e.notes));
+    if(e.repeat&&RR[e.repeat]){let r='RRULE:'+RR[e.repeat];if(e.until)r+=';UNTIL='+ymdC(pd(e.until))+'T235959Z';L.push(r)}
+    L.push('END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.join('\r\n');
+}
+function downloadFile(txt,name,mime){
+  const blob=new Blob([txt],{type:mime||'text/plain'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
 /* ============ ICS parsing ============ */
 function parseICS(text){
   const lines=text.replace(/\r\n[ \t]/g,'').replace(/\r/g,'').split('\n');
-  const out=[];let cur=null;let ci=0;
+  const out=[];let cur=null;let ci=0;let calname='';
   const unesc=s=>s.replace(/\\n/gi,' ').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\');
   function parseDT(val,params){
     const dateOnly=/VALUE=DATE(?!-)/.test(params)||/^\d{8}$/.test(val);
@@ -1138,23 +1505,24 @@ function parseICS(text){
         if(e.dateOnly&&cur.dtend)endDate=addDays(endDate,-1); // DTEND exclusive for all-day
         if(endDate<s.date)endDate=s.date;
         const ev={id:newId(),title:cur.summary,start:fd(s.date),end:fd(endDate),
-          color:PALETTE[ci++%PALETTE.length],cat:'event',allDay:!s.time,notes:cur.desc||'',repeat:'',until:''};
+          color:PALETTE[ci++%PALETTE.length],cat:'event',allDay:!s.time,notes:cur.desc||'',location:cur.loc||'',repeat:'',until:''};
         if(s.time){ev.allDay=false;ev.t0=s.time;ev.t1=(e.time&&daysBetween(s.date,e.date)===0)?e.time:s.time}
         out.push(ev);
       }
       cur=null;continue;
     }
-    if(!cur)continue;
     const idx=line.indexOf(':');if(idx<0)continue;
     const head=line.slice(0,idx), val=line.slice(idx+1);
     const prop=head.split(';')[0].toUpperCase();
+    if(!cur){if(prop==='X-WR-CALNAME')calname=unesc(val);continue}
     if(prop==='SUMMARY')cur.summary=unesc(val);
     else if(prop==='DESCRIPTION')cur.desc=unesc(val).slice(0,500);
+    else if(prop==='LOCATION')cur.loc=unesc(val).slice(0,200);
     else if(prop==='DTSTART')cur.dtstart=parseDT(val,head);
     else if(prop==='DTEND')cur.dtend=parseDT(val,head);
     else if(prop==='RRULE')cur.rrule=true;
   }
-  return out;
+  return {events:out,name:calname};
 }
 
 /* ============ toolbar wiring ============ */
@@ -1173,9 +1541,32 @@ $('todayBtn').addEventListener('click',()=>{
   if(state.mode!=='circle'){state.linear.anchor=state.mode==='week'?mondayOf(t):t;buildLinear();updateCrumbs()}
   else zoomMonth(t.getMonth());
 });
-$('panelBtn').addEventListener('click',()=>togglePanel());
+$('menuBtn').addEventListener('click',()=>toggleSidebar());
 $('newBtn').addEventListener('click',()=>openModal(null));
+$('sideNewBtn').addEventListener('click',()=>openModal(null));
 $('filterIn').addEventListener('input',renderList);
+for(const b of document.querySelectorAll('.stab'))b.addEventListener('click',()=>switchTab(b.dataset.tab));
+$('todoForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const t=$('todoIn').value.trim();if(!t)return;
+  state.todos.push({id:newId(),title:t,done:false,due:$('todoDue').value||''});
+  $('todoIn').value='';$('todoDue').value='';
+  todosChanged();
+});
+$('clearDoneBtn').addEventListener('click',()=>{state.todos=state.todos.filter(t=>!t.done);todosChanged()});
+$('thDark').addEventListener('click',()=>{settings.theme='dark';applyTheme();saveSettings()});
+$('thLight').addEventListener('click',()=>{settings.theme='light';applyTheme();saveSettings()});
+$('setPinned').addEventListener('change',()=>{settings.sidebarPinned=$('setPinned').checked;saveSettings()});
+$('importIcsBtn').addEventListener('click',()=>$('importFile').click());
+$('exportIcsBtn').addEventListener('click',()=>downloadFile(icsText(state.events),'chrono.ics','text/calendar'));
+$('wipeBtn').addEventListener('click',()=>{
+  if(!confirm('Erase ALL Chrono data — events, to-dos, and imported calendars? This cannot be undone.'))return;
+  state.events=[];state.todos=[];state.sources=[Object.assign({},LOCAL_SRC)];
+  try{localStorage.removeItem('chrono.events.v1');localStorage.removeItem('chrono.todos.v1');localStorage.removeItem('chrono.sources.v1')}catch(e){}
+  renderEvents();
+});
+$('gcalBtn').addEventListener('click',()=>{if(state.editing)window.open(gcalUrl(state.editing),'_blank')});
+$('icsOneBtn').addEventListener('click',()=>{if(state.editing)downloadFile(icsText([state.editing]),(state.editing.title||'event').replace(/[^\w\- ]+/g,'').trim()+'.ics','text/calendar')});
 $('linBack').addEventListener('click',()=>exitLinear(true));
 $('linPrev').addEventListener('click',()=>shiftLinear(-1));
 $('linNext').addEventListener('click',()=>shiftLinear(1));
@@ -1192,28 +1583,42 @@ $('undoBtn').addEventListener('click',()=>{
 });
 $('hintX').addEventListener('click',()=>$('hint').remove());
 $('exportBtn').addEventListener('click',()=>{
-  const blob=new Blob([JSON.stringify(state.events,null,2)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='chrono-events.json';a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  const payload={app:'chrono',version:3,events:state.events,todos:state.todos,sources:state.sources};
+  downloadFile(JSON.stringify(payload,null,2),'chrono-backup.json','application/json');
 });
 $('importBtn').addEventListener('click',()=>$('importFile').click());
+function sanitizeEvents(arr){
+  return arr.filter(x=>x&&x.title&&x.start).map(x=>({id:x.id||newId(),title:String(x.title),start:x.start,end:x.end||x.start,
+    color:typeof x.color==='string'&&/^#[0-9a-f]{6}$/i.test(x.color)?x.color:PALETTE[0],cat:x.cat==='goal'?'goal':'event',allDay:x.allDay!==false,
+    t0:x.t0,t1:x.t1,notes:x.notes||'',location:x.location||'',pinned:!!x.pinned,repeat:x.repeat||'',until:x.until||'',src:x.src||'local'}));
+}
 $('importFile').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
+  const fname=f.name;
   const rd=new FileReader();
   rd.onload=()=>{
     const txt=String(rd.result);
     try{
       let added=0,mode='';
       if(txt.trim().indexOf('BEGIN:VCALENDAR')===0){
-        const evs=parseICS(txt);
-        state.events=state.events.concat(evs);added=evs.length;mode=' from calendar (.ics)';
+        // each .ics import becomes its own calendar source with a color + visibility toggle
+        const res=parseICS(txt);
+        const src={id:'s'+Date.now().toString(36),name:res.name||fname.replace(/\.ics$/i,''),
+          color:PALETTE[state.sources.length%PALETTE.length],visible:true};
+        state.sources.push(src);
+        for(const ev of res.events)ev.src=src.id;
+        state.events=state.events.concat(res.events);added=res.events.length;mode=' into calendar “'+src.name+'”';
       }else{
-        const arr=JSON.parse(txt);
-        if(!Array.isArray(arr))throw 0;
-        const ok=arr.filter(x=>x&&x.title&&x.start).map(x=>({id:x.id||newId(),title:String(x.title),start:x.start,end:x.end||x.start,
-          color:PALETTE.includes(x.color)?x.color:PALETTE[0],cat:x.cat==='goal'?'goal':'event',allDay:x.allDay!==false,
-          t0:x.t0,t1:x.t1,notes:x.notes||'',pinned:!!x.pinned,repeat:x.repeat||'',until:x.until||''}));
-        state.events=ok;added=ok.length;
+        const data=JSON.parse(txt);
+        if(Array.isArray(data)){ // legacy V2 backup: events only
+          state.events=sanitizeEvents(data);added=state.events.length;
+        }else if(data&&Array.isArray(data.events)){ // V3 backup: full restore
+          state.events=sanitizeEvents(data.events);
+          state.todos=Array.isArray(data.todos)?data.todos.filter(t=>t&&t.title).map(t=>({id:t.id||newId(),title:String(t.title),done:!!t.done,due:t.due||''})):[];
+          state.sources=Array.isArray(data.sources)?data.sources.filter(s=>s&&s.id&&s.name):[];
+          added=state.events.length;mode=' (full restore)';
+        }else throw 0;
+        normalizeData();
       }
       renderEvents();
       $('snackMsg').textContent='Imported '+added+' events'+mode;$('snack').classList.add('show');
@@ -1234,7 +1639,7 @@ document.addEventListener('keydown',e=>{
     if($('keys').classList.contains('open')){$('keys').classList.remove('open');return}
     if($('modalBack').classList.contains('open')){closeModal();return}
     if(cmenu.style.display==='block'){hideMenu();return}
-    if($('panel').classList.contains('open')){togglePanel(false);return}
+    if(sidebarOpen()&&!settings.sidebarPinned){toggleSidebar(false);return}
     if(state.mode!=='circle'){exitLinear(true);return}
     const l=lodOf(camScale());
     if(l===2)zoomQuarter(Math.floor(focusDate().getMonth()/3));
@@ -1243,6 +1648,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='t'||e.key==='T')$('todayBtn').click();
   else if(e.key==='n'||e.key==='N')openModal(null);
   else if(e.key==='d'||e.key==='D')$('themeBtn').click();
+  else if(e.key==='s'||e.key==='S')toggleSidebar();
   else if(e.key==='?')$('keys').classList.toggle('open');
   else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
     const dir=e.key==='ArrowRight'?1:-1;
@@ -1256,10 +1662,20 @@ document.addEventListener('keydown',e=>{
 /* ============ init ============ */
 function init(){
   loadSettings();applyTheme();
+  $('setPinned').checked=!!settings.sidebarPinned;
   measure();
   const hadSaved=load();
-  if(!hadSaved){state.events=SAMPLE.map(e=>Object.assign({id:newId()},e))}
+  if(!hadSaved){
+    state.events=SAMPLE.map(e=>Object.assign({id:newId()},e));
+    state.todos=[
+      {id:newId(),title:'Book Santorini hotel',done:false,due:'2026-08-01'},
+      {id:newId(),title:'Ask Dr. Reyes for a letter of recommendation',done:false,due:'2026-08-14'},
+      {id:newId(),title:'Renew BLS certification',done:true,due:''}
+    ];
+    normalizeData();
+  }
   else{const h=$('hint');if(h)h.remove()}
+  if(settings.sidebarPinned)toggleSidebar(true);
   buildYear();
   setCam(yearFit());
   updateCrumbs();
